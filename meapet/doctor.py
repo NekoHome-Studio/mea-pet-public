@@ -904,9 +904,9 @@ def _first_strings(data: object, limit: int = 3) -> list[tuple[str, str]]:
 async def _fetch_one(method: str, url: str, body, headers, family: str) -> tuple:
     """一发请求（GET 或 POST）。返回 `(status, content_type, 原始字节, 错误串, 对端注记)`。
 
-    两档路径**有意**分开：`family="auto"` 走 `http_async` 那个共享客户端（TLS/UA/重定向/代理都跟
-    产品同源），钉了家族的那两档自起一个客户端——共享那一个没法按次换 transport。代价写在
-    `_pinned_client` 里（它绕开环境代理，否则钉的是到代理那一段的家族）。
+    路径选择：`family="auto"` 且非回环地址时走 `http_async` 共享客户端（TLS/UA/重定向/代理都跟
+    产品同源）；回环地址或钉死 IP 家族时自起一个独立客户端（`trust_env=False` 直连，避免系统
+    代理接管 `127.0.0.1`/localhost 导致回环探测被代理超时或连到代理那一跳）。
 
     两种情形都不把客户端那个默认超时递给调用方：`timeout` 是 httpx 的**每次操作**预算（连不上/
     不再吐字节要多久才放手），`wait_for` 才是**端到端**上限（滴流式慢响应也能掐住）。"""
@@ -914,11 +914,12 @@ async def _fetch_one(method: str, url: str, body, headers, family: str) -> tuple
 
     status, content_type, raw, error, peer = None, "", b"", "", ""
     own_client = None
+    is_loopback = _is_loopback(urlsplit(url).hostname or "")
     try:
         kwargs: dict = {"timeout": SOURCE_PROBE_BUDGET_SECONDS}
         if headers:
             kwargs["headers"] = headers
-        if family == "auto":
+        if family == "auto" and not is_loopback:
             if method == "POST":
                 response = await http_async.post_json(url, json=body, **kwargs)
             else:
@@ -954,12 +955,11 @@ async def _fetch_capped(method: str, url: str, body, headers, family: str) -> tu
 
 
 def _pinned_client(family: str):
-    """按家族钉死的那一发用的独立客户端：TLS 上下文与 UA 照 `_new_client` 那一套，只多一枚 local_address。
+    """独立直连客户端：TLS 上下文与 UA 照 `_new_client` 那一套，按需绑定 `local_address`。
 
     两个刻意的偏离，读数里都看得见：① `trust_env=False`——环境里设了代理时 httpx 会连代理而非源站，
-    那时 `local_address` 钉的是"到代理那一段"的家族，读数会说 ipv4、实际源站走的是隧道，那一条假证
-    比没证更坏；② `verify` 得传给 **transport**（传给 client 会被 transport 参数整体忽略），
-    否则这条路径退回 certifi——产品那个共享客户端用 OS 证书store 正是为了绕开打包态 certifi 缺失。
+    钉族探测时 `local_address` 会钉到代理那一段，回环探测也会被代理劫持；② `verify` 得传给
+    **transport**（传给 client 会被 transport 参数整体忽略），否则退回 certifi。
     """
     import ssl
 
@@ -967,11 +967,13 @@ def _pinned_client(family: str):
 
     from meapet import USER_AGENT
 
-    transport = httpx.AsyncHTTPTransport(
-        local_address=SOURCE_PROBE_FAMILY_BIND[family],
-        verify=ssl.create_default_context(),
-        trust_env=False,
-    )
+    transport_kwargs: dict = {
+        "verify": ssl.create_default_context(),
+        "trust_env": False,
+    }
+    if family in SOURCE_PROBE_FAMILY_BIND:
+        transport_kwargs["local_address"] = SOURCE_PROBE_FAMILY_BIND[family]
+    transport = httpx.AsyncHTTPTransport(**transport_kwargs)
     return httpx.AsyncClient(
         transport=transport,
         timeout=httpx.Timeout(SOURCE_PROBE_BUDGET_SECONDS),

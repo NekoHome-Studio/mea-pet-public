@@ -57,6 +57,9 @@ def _interpreter_at(target: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         shutil.copy2(sys.executable, target)
+        pyvenv_cfg = Path(sys.prefix) / "pyvenv.cfg"
+        if pyvenv_cfg.is_file():
+            shutil.copy2(pyvenv_cfg, target.parent / "pyvenv.cfg")
     else:
         target.symlink_to(Path(sys.executable).resolve())
     return target
@@ -84,12 +87,19 @@ def _payload(root: Path, gsv_root: str = "") -> str:
 
 
 def _run(script: Path, interpreter: Path, payload: str) -> str:
+    env = os.environ.copy()
+    if os.name == "nt":
+        exe_dir = str(Path(sys.executable).parent)
+        path_val = env.get("PATH", "")
+        if exe_dir not in path_val.split(os.pathsep):
+            env["PATH"] = f"{path_val}{os.pathsep}{exe_dir}" if path_val else exe_dir
     proc = subprocess.run(
         [str(interpreter), str(script)],
         input=payload.encode("utf-8"),
         capture_output=True,
         timeout=60,
         cwd=str(ROOT),
+        env=env,
     )
     return proc.stdout.decode("utf-8", errors="replace")
 

@@ -719,8 +719,8 @@ class SourceProbeTest(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
-        cls.addClassCleanup(cls.server.shutdown)
         cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(cls.server.shutdown)
 
     def _url(self, path: str) -> str:
         return f"{self.base}{path}"
@@ -879,6 +879,20 @@ class SourceProbeTest(unittest.TestCase):
         pinned = doctor._source_probe("http://127.0.0.1:1/poem", allow_egress=False, family="ipv4")
         self.assertIn("与另一族无关", pinned)
         self.assertNotIn("未定", pinned)
+
+    def test_loopback_probe_ignores_env_proxy(self) -> None:
+        """回环地址探测必须直连，不能被环境/系统代理劫持到代理端。"""
+        with mock.patch.dict(
+            os.environ,
+            {
+                "HTTP_PROXY": "http://127.0.0.1:1",
+                "HTTPS_PROXY": "http://127.0.0.1:1",
+                "ALL_PROXY": "http://127.0.0.1:1",
+            },
+            clear=False,
+        ):
+            text = doctor._source_probe(self._url("/poem"), allow_egress=False)
+        self.assertIn("status=200", text, text)
 
     def test_read_phase_timeout_does_not_blame_the_address_family(self) -> None:
         """挂在**读**那一面就不许劝人分族重测：那一发连上了，只是没在预算内吐完。

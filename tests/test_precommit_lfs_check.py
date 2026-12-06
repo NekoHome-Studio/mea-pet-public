@@ -46,19 +46,44 @@ def test_header_rule():
     assert looks_like_lfs_pointer(b"# comment\n" + POINTER) is False
 
 
+def _isolated_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """构造隔离宿主 GIT_* 与全局/系统 git 配置的环境变量。"""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith("GIT_")
+    }
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    if extra:
+        env.update(extra)
+    return env
+
+
 @pytest.fixture()
 def git_repo(tmp_path):
     """临时本地 git 仓库；没有 git 就明说判不了，不假装通过。"""
     if shutil.which("git") is None:
         pytest.skip("git 不可用，无法构造临时仓库")
-    subprocess.run(
-        ["git", "init", "-q"], cwd=tmp_path, check=True, capture_output=True
+    proc = subprocess.run(
+        ["git", "init", "-q", "--template="],
+        cwd=tmp_path,
+        env=_isolated_git_env(),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"git init failed ({proc.returncode}): {proc.stderr.strip()}"
+        )
     return tmp_path
 
 
 def _run_script(cwd: Path) -> subprocess.CompletedProcess:
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    env = _isolated_git_env({"PYTHONIOENCODING": "utf-8"})
     return subprocess.run(
         [sys.executable, str(SCRIPT)],
         cwd=cwd,
@@ -74,7 +99,11 @@ def _run_script(cwd: Path) -> subprocess.CompletedProcess:
 def _stage(repo: Path, name: str, data: bytes) -> None:
     (repo / name).write_bytes(data)
     subprocess.run(
-        ["git", "add", name], cwd=repo, check=True, capture_output=True
+        ["git", "add", name],
+        cwd=repo,
+        env=_isolated_git_env(),
+        check=True,
+        capture_output=True,
     )
 
 
@@ -112,3 +141,27 @@ def test_untracked_pointer_not_checked(git_repo):
     (git_repo / "model.pth").write_bytes(POINTER)
     proc = _run_script(git_repo)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_git_fixture_isolated_from_host_git_env(tmp_path, monkeypatch):
+    """宿主 GIT_DIR / GIT_INDEX_FILE 污染下，隔离夹具仍可独立 git init。"""
+    if shutil.which("git") is None:
+        pytest.skip("git 不可用，无法构造临时仓库")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "bogus.git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "bogus.idx"))
+    env = _isolated_git_env()
+    assert "GIT_DIR" not in env
+    assert "GIT_INDEX_FILE" not in env
+    repo = tmp_path / "isolated"
+    repo.mkdir()
+    proc = subprocess.run(
+        ["git", "init", "-q", "--template="],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
