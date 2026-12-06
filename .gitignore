@@ -82,6 +82,8 @@ debug_grab_frame.png
 .tmp/
 # dsh 一次性实验场（verify-in-throwaway-harness.mjs 用）
 .dsh-verify/
+# dsh 本地运维面板与会话日志（不入库）
+.dsh-ops/
 # pnpm 内容寻址存储：`dsh plugin add` 会走 pnpm 并在上层目录建它（不属于本仓库）
 .pnpm-store/
 # jieba 运行期词典缓存（跑一次桌宠就会生成，约 9MB，不是源码）
