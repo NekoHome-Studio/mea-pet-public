@@ -23,6 +23,7 @@ import ssl
 from dataclasses import dataclass
 
 import httpx
+from packaging.version import InvalidVersion, Version
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from meapet import USER_AGENT, __version__
@@ -44,37 +45,25 @@ _NOTES_DISPLAY_LIMIT = 800
 _WIN64_CORE_ZIP_RE = re.compile(r"^MeaPet-win64-core-v.*\.zip$", re.IGNORECASE)
 
 
-def parse_version(text: object) -> tuple[int, ...] | None:
-    """把 "v1.2.3" / "1.2.3-beta" 一类版本解析成数字段元组。
-
-    容错：v/V 前缀、每段只取前导数字（"3rc1" → 3）、遇到非数字段即停
-    （"1.2.3-beta" → (1, 2, 3)）。完全解析不出数字段时返回 None，
-    调用方按「判不了」处理，而不是猜一个版本出来。
-    """
+def parse_version(text: object) -> Version | None:
+    """按 PEP 440 解析版本，保留 dev/预发布阶段；无效值返回 None。"""
     if not isinstance(text, str):
         return None
-    cleaned = text.strip().lstrip("vV")
-    parts: list[int] = []
-    for segment in cleaned.split("."):
-        match = re.match(r"\d+", segment)
-        if match is None:
-            break
-        parts.append(int(match.group()))
-    return tuple(parts) or None
+    try:
+        return Version(text.strip())
+    except InvalidVersion:
+        return None
 
 
 def is_newer_version(candidate: object, current: object) -> bool | None:
     """candidate 是否比 current 新；任一侧解析不出数字段时返回 None（判不了）。
 
-    数字段按位比较，短的一侧补 0：1.0 与 1.0.0 视为同版本。
+    1.0 与 1.0.0 等价；同一版本的 dev < a < b < rc < 正式版。
     """
     left = parse_version(candidate)
     right = parse_version(current)
     if left is None or right is None:
         return None
-    width = max(len(left), len(right))
-    left = left + (0,) * (width - len(left))
-    right = right + (0,) * (width - len(right))
     return left > right
 
 
@@ -197,6 +186,11 @@ def check_for_updates(
             tag = str(payload.get("tag_name") or "").strip()
             if not tag:
                 return _error_result(current, "Release 元数据缺少 tag_name")
+            latest = parse_version(tag)
+            if payload.get("draft") or payload.get("prerelease") or (
+                latest is not None and latest.is_prerelease
+            ):
+                return _error_result(current, "稳定更新通道不提供草稿、开发版或预发布版")
             newer = is_newer_version(tag, current)
             if newer is None:
                 return _error_result(
@@ -262,6 +256,18 @@ def format_result_text(result: UpdateCheckResult) -> tuple[str, str]:
         ]
         return "发现新版本", "\n".join(lines)
     if result.status == "up_to_date":
+        current = parse_version(result.current_version)
+        if current is not None and current.is_prerelease:
+            stage = "开发版" if current.is_devrelease else "预览版"
+            latest = (
+                f"发布页正式版本：{result.latest_version}。\n"
+                if result.latest_version else ""
+            )
+            return (
+                "检查更新",
+                f"当前运行{stage} {result.current_version}，尚未认定为推荐下载版本。\n"
+                f"{latest}本次未发现更新的正式版本，不会降级或自动安装。",
+            )
         latest = f"（最新 {result.latest_version}）" if result.latest_version else ""
         return "检查更新", f"已是最新版本 {result.current_version}{latest}。"
     return (

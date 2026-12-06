@@ -36,6 +36,7 @@ live2d-py>=1.0.0; python_version >= "3.11"
 # Windows 可选
 # pywin32
 httpx>=0.27.0
+packaging>=24.0
 jieba>=0.42
 translators>=6.0.4,<7
 

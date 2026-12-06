@@ -78,3 +78,28 @@ def test_precommit_ruff_rev_matches_local_ruff():
     cfg = _load(PRECOMMIT)
     ruff_repo = next(r for r in cfg["repos"] if "ruff-pre-commit" in r["repo"])
     assert ruff_repo["rev"] == f"v{local}"
+
+
+def test_release_validates_source_version_before_installing_or_building():
+    wf = _load(ROOT / ".github" / "workflows" / "release.yml")
+    steps = wf["jobs"]["build-windows-core"]["steps"]
+    check = next(step for step in steps if step.get("id") == "version")
+    install = next(step for step in steps if step.get("name", "").startswith("Install build"))
+    build = next(step for step in steps if step.get("name", "").startswith("Build dist/"))
+    assert steps.index(check) < steps.index(install) < steps.index(build)
+    assert "scripts/check_release_version.py" in check["run"]
+    assert "$env:GITHUB_REF_NAME" in check["run"]
+    assert "--github-output" in check["run"]
+    assert "webengine,voice" in install["run"]
+
+
+def test_release_artifacts_require_acceptance_before_publication():
+    wf = _load(ROOT / ".github" / "workflows" / "release.yml")
+    steps = wf["jobs"]["build-windows-core"]["steps"]
+    publish = next(step for step in steps if step.get("uses", "").startswith("softprops/action-gh-release@"))
+    inputs = publish["with"]
+    assert inputs["draft"] is True
+    assert str(inputs["make_latest"]).lower() == "false"
+    assert inputs["prerelease"] == "${{ steps.version.outputs.prerelease == 'true' }}"
+    assert "steps.version.outputs.version" in inputs["name"]
+    assert "steps.version.outputs.version" in inputs["files"]

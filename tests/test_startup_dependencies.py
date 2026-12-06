@@ -19,6 +19,16 @@ def _dependency_modules(dependencies: object) -> set[str]:
     return {dependency.module for dependency in dependencies}
 
 
+def test_version_comparison_dependency_is_included_for_source_launchers():
+    from meapet.bootstrap import all_runtime_dependencies
+    from meapet.dependencies import PACKAGING_REQUIREMENT
+
+    requirements = {item.module: item.requirement for item in all_runtime_dependencies()}
+    assert requirements["packaging"] == PACKAGING_REQUIREMENT
+    assert PACKAGING_REQUIREMENT in (ROOT / "linux_requirements.txt").read_text(encoding="utf-8")
+    assert f'"{PACKAGING_REQUIREMENT}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+
 def test_direct_mode_does_not_require_agent_or_control_dependencies():
     from meapet.bootstrap import required_runtime_dependencies
 

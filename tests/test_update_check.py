@@ -2,8 +2,8 @@
 
 本文件能证明什么
 ----------------
-* parse_version / is_newer_version 的容错与比较语义（v 前缀、非数字段、
-  短版本补 0、判不了返回 None）。
+* PEP 440 版本解析与比较（v 前缀、dev/预发布阶段、短版本等价、
+  无效版本返回 None），以及稳定更新通道不推荐预发布版。
 * mock HTTP 下三种结果（有更新 / 已是最新 / 检查失败）的形状与降级行为；
   请求确实打到 NekoHome-Studio 的真实上游 API、带 meapet.USER_AGENT、
   超时 10s；sha256 从 digest 字段或 SHA256SUMS.txt 文本资产读出。
@@ -39,14 +39,16 @@ import meapet.update_check as uc
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("v1.2.3", (1, 2, 3)),
-        ("1.2.3", (1, 2, 3)),
-        ("V1.0", (1, 0)),
-        ("  v2.0.0  ", (2, 0, 0)),
-        ("1.2.3-beta", (1, 2, 3)),
-        ("1.2.3rc1", (1, 2, 3)),
-        ("1.2.3.4", (1, 2, 3, 4)),
-        ("1..2", (1,)),
+        ("v1.2.3", "1.2.3"),
+        ("1.2.3", "1.2.3"),
+        ("V1.0", "1.0"),
+        ("  v2.0.0  ", "2.0.0"),
+        ("1.2.3-beta", "1.2.3b0"),
+        ("1.2.3rc1", "1.2.3rc1"),
+        ("1.7.0.dev1", "1.7.0.dev1"),
+        ("1.2.3.4", "1.2.3.4"),
+        ("1..2", None),
+        ("1.2.3-garbage", None),
         ("", None),
         ("abc", None),
         ("v", None),
@@ -55,7 +57,8 @@ import meapet.update_check as uc
     ],
 )
 def test_parse_version(text, expected):
-    assert uc.parse_version(text) == expected
+    result = uc.parse_version(text)
+    assert (str(result) if result is not None else None) == expected
 
 
 @pytest.mark.parametrize(
@@ -68,6 +71,15 @@ def test_parse_version(text, expected):
         ("1.0", "1.0.0", False),
         ("v1.0.0", "1.0.0", False),
         ("0.9.0", "1.0.0", False),
+        ("1.7.0.dev2", "1.7.0.dev1", True),
+        ("1.7.0a1", "1.7.0.dev2", True),
+        ("1.7.0b1", "1.7.0a1", True),
+        ("1.7.0rc1", "1.7.0b1", True),
+        ("1.7.0rc2", "1.7.0rc1", True),
+        ("v1.7.0", "1.7.0rc2", True),
+        ("v1.7.0rc2", "1.7.0", False),
+        ("v1.6.3", "1.7.0.dev1", False),
+        ("1.2.3-garbage", "1.0.0", None),
         ("garbage", "1.0.0", None),  # 判不了就说判不了
         ("1.0.0", "garbage", None),
     ],
@@ -183,6 +195,51 @@ def test_up_to_date(tag):
     assert result.has_update is False
     assert result.latest_version == tag
     assert client.get.call_count == 1  # 没有更新就不必读资产
+
+
+@pytest.mark.parametrize("current", ["1.7.0.dev1", "1.7.0rc1"])
+def test_final_release_updates_development_and_candidate_builds(current):
+    patcher, client = _patch_client([_response(payload=_release_payload(tag="v1.7.0"))])
+    with patcher:
+        result = uc.check_for_updates(current)
+    assert result.status == "update_available"
+    assert result.latest_version == "v1.7.0"
+    assert client.get.call_count == 1
+
+
+@pytest.mark.parametrize("changes", [
+    {"tag_name": "v1.7.0rc1"},
+    {"tag_name": "v1.7.0.dev1"},
+    {"draft": True},
+    {"prerelease": True},
+])
+def test_stable_channel_rejects_prerelease_or_draft_metadata(changes):
+    payload = _release_payload(tag="v1.7.0")
+    payload.update(changes)
+    patcher, client = _patch_client([_response(payload=payload)])
+    with patcher:
+        result = uc.check_for_updates("1.6.3")
+    assert result.status == "error"
+    assert result.has_update is False
+    assert "稳定更新通道" in result.error
+    assert client.get.call_count == 1
+
+
+@pytest.mark.parametrize(("current", "stage"), [
+    ("1.7.0.dev1", "开发版"),
+    ("1.7.0rc1", "预览版"),
+])
+def test_development_build_is_not_described_as_a_recommended_release(current, stage):
+    patcher, client = _patch_client([_response(payload=_release_payload(tag="v1.6.3"))])
+    with patcher:
+        result = uc.check_for_updates(current)
+    assert result.status == "up_to_date"
+    assert result.has_update is False
+    assert client.get.call_count == 1
+    _title, text = uc.format_result_text(result)
+    assert stage in text and current in text and "v1.6.3" in text
+    assert "尚未认定为推荐下载版本" in text
+    assert "已是最新" not in text
 
 
 def test_error_on_timeout():

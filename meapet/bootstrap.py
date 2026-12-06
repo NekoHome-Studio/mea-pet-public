@@ -19,6 +19,7 @@ from meapet.dependencies import (
     HTTPX_REQUIREMENT,
     JIEBA_REQUIREMENT,
     MCP_REQUIREMENT,
+    PACKAGING_REQUIREMENT,
     PILLOW_REQUIREMENT,
     PYOPENGL_REQUIREMENT,
     PYQT_REQUIREMENT,
@@ -52,6 +53,7 @@ _BASE_DEPENDENCIES = (
     RuntimeDependency("PIL", PILLOW_REQUIREMENT, "PNG 渲染与截图"),
     RuntimeDependency("requests", REQUESTS_REQUIREMENT, "兼容网络服务"),
     RuntimeDependency("httpx", HTTPX_REQUIREMENT, "异步模型请求"),
+    RuntimeDependency("packaging", PACKAGING_REQUIREMENT, "更新版本比较"),
     RuntimeDependency("jieba", JIEBA_REQUIREMENT, "中文记忆分词"),
 )
 

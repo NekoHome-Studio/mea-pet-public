@@ -1,97 +1,103 @@
 # 产物发布与安全更新机制（P0-3）
 
-> 对应路线图 `docs/development-suggestions.zh-CN.md` §3 P0-3 与 §7 风险登记册
-> 「P0-3 更新覆盖用户 config.json 与 mea_memory.db（高/高）」。
-> 本文档是 Release 流程、应用内检查更新行为与数据保护白名单的契约真值。
+> 本文档记录版本来源、发布门禁与用户数据保护约定。
+> 2026-11-22 维护者确认：历史最高对外发布版本为 **v1.6.3**，**目前没有推荐下载的发行包**。
+> 当前源码使用 **1.7.0.dev1**，处于恢复维护与稳定化阶段；这不是正式版或质量验收结论。
 
 ---
 
-## 1. Release 流程（tag → 可校验产物）
+## 1. Release 流程（tag → 待验收草稿）
 
 ### 1.1 自动流水线
 
-`.github/workflows/release.yml`：推 `v*` tag 触发，在 `windows-latest` +
-Python 3.13 上执行：
+`.github/workflows/release.yml` 在推送 `v*` tag 时触发，使用 Windows + Python 3.13：
 
-1. checkout（`fetch-depth: 0` 取全历史与 tag；`lfs: true` 水化模型权重——
-   构建脚本有「拒绝打包 LFS 指针」闸门，core 档虽不把权重打进包，闸门仍读那些文件）；
-2. 安装构建依赖：`pip install -e ".[win32,opengl,webengine]" pyinstaller`，
-   另显式装 `numpy>=2.0`（bootstrap `--check all` 的
-   `_OPTIONAL_SOURCE_DEPENDENCIES` 含 numpy，core 运行时也保留它；
-   3.13 需要 2.x 轮子）。**core 档不需要 torch/scipy**——VITS/GSV 重栈走
-   外置扩展包（P0-2）；
-3. 设 `MEAPET_PROFILE=core` 调 `scripts/build_windows.ps1`（staging + 后置断言 +
-   core 瘦身由主代理 P0-1/P0-2 改造，本流水线按「脚本产出合规 dist/MeaPet」消费）；
-4. 从 tag 解析版本（必须 `vMAJOR.MINOR.PATCH` 形状，否则拒绝发布），把
-   `dist/MeaPet` 打成 **`MeaPet-win64-core-vX.Y.Z.zip`**（zip 根保留 `MeaPet/`
-   目录，解压即用）；
-5. 生成 **`SHA256SUMS.txt`**（sha256sum 兼容格式：`<hash>  <文件名>`）；
-6. 用 `git log 上一个tag..HEAD` 自动生成 CHANGELOG 摘要作为 Release Notes
-   （首个 tag 无上一个 tag 时用完整历史）；
-7. `softprops/action-gh-release@v2` 发布 GitHub Release，附 zip 与 SHA256SUMS.txt。
+1. 检出完整历史并水化 LFS。
+2. 在安装构建依赖之前，运行 `scripts/check_release_version.py`。它仅用标准库静态读取
+   `meapet/__init__.py`，要求 tag 去掉 `v` 后与 `__version__` 完全一致。
+   只接受三段数字版本及可选的 `aN` / `bN` / `rcN` 后缀；开发版、畸形标签和版本不一致均停止。
+3. 安装 `.[win32,opengl,webengine,voice]`、PyInstaller、`numpy>=2.0` 和 `live2d-py>=1.0.0`。
+   voice 扩展与打包验证所需的 sherpa-onnx / pyaudio 保持一致；core 不内置 torch/scipy 重栈。
+4. 以 `MEAPET_PROFILE=core` 调用 `scripts/build_windows.ps1`，完成暂存构建与后置验证。
+5. 生成 `MeaPet-win64-core-v版本.zip`、`SHA256SUMS.txt` 和提交摘要。
+6. 创建 GitHub Release **草稿**；按源码版本自动标记是否预发布，且不自动设为 Latest。
+   构建成功不等于产品通过验收，维护者验收后再发布。
+
+`meapet.__version__` 是唯一人工维护的版本号。Python 包元数据已通过
+`pyproject.toml` 的动态版本配置读取它；更新检查、诊断输出和协议中的应用版本也复用它。
+标签接受校验器检查，产物名称读取校验结果，不能只更换压缩包名称冒充新版本。
 
 ### 1.2 发版操作（维护者）
 
+日常源码保持 `1.7.0.devN`。达到候选版条件后，修改唯一版本来源并提交，确认 CI 通过。
+以下命令是候选版示例，仅在源码版本已经改为 `1.7.0rc1` 并提交后执行：
+
 ```bash
-# 0) 先同步 meapet/__init__.py 的 __version__ 与将要打的 tag（见 §1.4）
-# 1) 确认 main 绿（CI 的 lint/compileall/pytest 全过）
-git tag v1.7.0
-git push origin v1.7.0
-# 2) 等 Release 工作流跑完，在 Releases 页核对三件套：zip + SHA256SUMS.txt + Notes
+python scripts/check_release_version.py v1.7.0rc1
+git tag -a v1.7.0rc1 -m "MeaPet 1.7.0rc1"
+git push origin v1.7.0rc1
 ```
 
-用户侧校验：
+等待工作流生成草稿，核对 zip、校验和与发布说明。候选版通过对应测试后以预发布身份公开，
+保留预发布标记，不设为 Latest。正式发布另行将源码改为 `1.7.0`、提交并打 `v1.7.0`，
+验证正式产物后再发布并设为 Latest。发布失败后修复代码需使用新的候选/修订版本，
+不移动已有公开标签，不覆盖同名已公开产物。
 
-```powershell
-Get-FileHash -Algorithm SHA256 MeaPet-win64-core-v1.7.0.zip
-# 与 SHA256SUMS.txt 中的值比对，一致才解压
+后续版本约定：`1.7.1` 用于兼容修复，`1.8.0` 用于兼容功能增加；
+需要用户承担不兼容迁移时才考虑新的主版本。版本阶段顺序为：
+
+```text
+1.7.0.dev1 < 1.7.0a1 < 1.7.0b1 < 1.7.0rc1 < 1.7.0rc2 < 1.7.0
 ```
 
-### 1.3 诚实边界（判不了就说判不了）
+### 1.3 推荐下载的验收条件
 
-- 本工作流目前只做到**静态审查级**（YAML 语法校验 + 逐行审查），没有真推
-  tag 跑过 CI；验收判据①「每次打 tag 自动产可校验 zip + sha256 + Release
-  Notes」需在**首个真实 tag** 上复核。
-- 现行 `scripts/build_windows.ps1` 的 `python -m meapet.bootstrap --check all`
-  门禁还会要求 core extras 之外的 `live2d-py` 等包；该门禁的 core 档放宽
-  属于主代理的 P0-1/P0-2 改造（`meapet/bootstrap.py` 与构建脚本不在 P0-3
-  的文件清单里）。若首个 tag 在门禁处红，先确认主代理的改造是否已合入。
+目前以下条件尚未由本轮真实发行演练证明，因此仍无推荐包：
 
-### 1.4 版本号现状（实测读数）
+- 干净 Windows 环境能解压、启动、运行向导，core 解包大小不超过 360 MiB。
+- 冻结程序诊断显示的版本与标签、发行文件名称一致。
+- PNG / Live2D 可用路径、模型直连及 Agent 连接完成相应冒烟测试，失败能给出可见提示。
+- ONNX 模型的随包或下载路径明确，实际完成语音合成和播放；当前打包 doctor 使用
+  `--skip-tts`，通过该检查不能替代真实发声验收。
+- 按 §4 演练覆盖更新，用户配置与记忆数据库保持完好，启动后仍可正常使用。
 
-仓库当前 `meapet.__version__ = "1.0.0"`，而上游已有 `v1.4.1`、`v1.6.0`
-两个 tag——**两者已经漂移**。检查更新按「latest release tag vs
-`__version__`」比较，漂移期间旧包会一直提示有更新（行为正确，但发版前
-应把 `__version__` 提到与 tag 一致，这是发版管理动作，不在 P0-3 代码范围）。
+本地版本校验及回归测试不能替代真实 GitHub Actions 构建、下载与升级演练。
+
+### 1.4 历史版本的处理
+
+- 历史最高发布版 `v1.6.3` 来源于维护者在 2026-11-22 的确认。当前本地 Git 标签中
+  能查到的是 `v1.4.1`、`v1.6.0`；未核实 v1.6.3 的发布渠道、源码提交及产物哈希，
+  不据此补造标签，也不把“标签中缺失”写成“从未发布”。
+- 历史包保留原有版本与来源。多个包若自报同一个版本，以已知日期、来源和 SHA256
+  辅助区分；不猜测缺失的对应关系。
+- “曾经发布”“发布页 Latest”“维护者推荐”分别记录。旧包标为历史归档并说明已知问题；
+  当前没有推荐包。远程 Release 标题、说明与 Latest 状态需要单独整理，本次本地改动未修改它们。
+- 开发构建排查问题时，应同时提供 `git rev-parse HEAD` 输出；同一个 dev 版本不能唯一定位提交。
 
 ---
 
 ## 2. 应用内检查更新（只提示，绝不静默升级）
 
-实现：`meapet/update_check.py`；入口：右键菜单「设置与数据 → 检查更新…」
-（`meapet/desktop/window_chrome.py` 的 `_build_context_menu()` 是菜单结构
-与文案的唯一来源，`menu_window.py` 只是渲染器，无需改动）。
+实现：`meapet/update_check.py`；入口：右键菜单“设置与数据 → 检查更新…”。
 
 ### 2.1 行为契约
 
 | 项 | 约定 |
 |---|---|
-| 上游 | `https://api.github.com/repos/NekoHome-Studio/mea-pet-public/releases/latest`（真实上游；pyproject 里的 suan-11 URL 是旧地址，不用） |
-| 触发 | 仅手动菜单项；**没有定时自动检查**，因此不存在弹窗轰炸 |
-| 线程 | `UpdateCheckWorker(QThread)` 后台拉取，结果经信号回 GUI 线程弹 `QMessageBox` 信息框，不阻塞 UI |
-| 超时 | 10s（`CHECK_TIMEOUT_SECONDS`）；TLS 走 OS 证书库（`ssl.create_default_context()`，与 `meapet/http_async.py` 同款，避冻结态 certifi 缺失）；UA 用 `meapet.USER_AGENT` |
-| 版本比较 | `parse_version` 容错 v 前缀/非数字段；数字段按位比、短侧补 0；解析不出就报「判不了」，不猜 |
-| 结果三态 | 有更新 / 已是最新 / 检查失败（带原因） |
-| 有更新时展示 | 更新说明（截断 800 字符）、资产名、sha256（先读 API `digest` 字段，退到 `SHA256SUMS.txt` 文本资产）、下载页链接 + 「打开下载页」按钮（浏览器） |
-| 失败降级 | 记 `logging` 日志、返回 error 结果；手动入口弹一次含原因的信息框，不抛异常、不连环弹窗 |
-| **升级动作** | **绝不下载安装包、绝不覆盖任何文件、绝不执行任何升级动作**。网络上只取 release JSON 与 SHA256SUMS.txt 两份小文本；测试钉死「任何 GET 都不指向 zip」 |
+| 通道 | 仅查询 GitHub latest 正式发行版；草稿、预发布标志或 dev/a/b/rc 版本不会被推荐 |
+| 版本比较 | 使用 `packaging.version.Version`，保留开发/预发布阶段；无效值报告“判不了” |
+| 开发版提示 | 当前运行 dev/预览版且无更新的正式版时，明确阶段及非推荐状态，不把较旧正式版当升级，也不把开发版说成已通过验收 |
+| 触发与网络 | 仅手动触发；QThread 后台请求，10 秒超时，OS 证书库，失败降级并记日志 |
+| 元数据 | 展示发布说明、下载页、资产名和 SHA256；校验和先读 digest，再读 SHA256SUMS.txt |
+| 升级动作 | 不下载安装包、不覆盖文件、不执行升级；网络只读取发行元数据和校验和文本 |
 
-### 2.2 用户侧更新姿势（当前版本）
+latest 接口只代表平台返回的正式发行记录，并不证明历史包已通过当前验收。
+远程历史元数据整理完成前，仍以 §1.3 的推荐状态为准。
 
-检查更新只负责「告诉你有新版、给你校验和与下载链接」。实际更新由用户
-手动完成：下载 zip → 核对 SHA256 → 按 §4 演练步骤覆盖（**跳过白名单路径**）。
-未来的自动更新器必须消费 §3 的白名单契约；`tufup` / WinSparkle 增量引擎
-是可选演进，不阻塞首版。
+### 2.2 用户侧更新姿势
+
+目前没有推荐发行包。未来正式版通过验收后，用户可下载 zip、核对 SHA256，并按 §4
+覆盖更新（跳过受保护路径）。未来自动更新器必须继续消费 §3 的数据保护契约。
 
 ---
 

@@ -12,6 +12,13 @@ For character display and basic conversation, running `启动桌宠.bat` as desc
 
 Responsibilities stay separated: character presentation, chat bubbles, TTS, screenshot authorization, and local state belong to MeaPet PC, while an attached Agent owns the model, long-term memory, and internal tools, and MeaPet PC does not reach into them.
 
+## Development and release status
+
+As of November 22, 2026, the maintainer confirms **v1.6.3** as the highest historical release.
+**No release package is currently recommended for download.** The source tree is in the
+**1.7.0 development cycle**; `meapet.__version__` is the version authority. Stabilization and
+release acceptance are still in progress. See the [release policy](docs/update-and-release.zh-CN.md) (Chinese).
+
 ## Naming
 
 **MeaPet** (written `mea-pet` as a repository name) is the product name shared by two platform implementations, and neither one owns it exclusively:

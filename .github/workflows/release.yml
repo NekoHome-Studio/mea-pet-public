@@ -2,7 +2,7 @@
 #
 # 打 v* tag 触发：windows-latest + Python 3.13 构建 core 档，产出
 #   MeaPet-win64-core-vX.Y.Z.zip + SHA256SUMS.txt + 自动 CHANGELOG 摘要，
-# 并发布 GitHub Release。X.Y.Z 取自 tag（去掉 v 前缀）。
+# 先校验 tag 与源码版本一致；支持 a/b/rc 预发布，产物只进入待验收草稿。
 #
 # 诚实边界（静态审查级）：本文件在本地只做了静态审查与 YAML 语法校验，
 # 没有真推 tag 跑过 CI（真实构建由主代理负责）。验收判据①「每次打 tag
@@ -41,12 +41,17 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Validate tag against source version
+        id: version
+        shell: pwsh
+        run: python scripts/check_release_version.py "$env:GITHUB_REF_NAME" --github-output "$env:GITHUB_OUTPUT"
+
       - name: Install build dependencies (core profile)
         timeout-minutes: 15
         run: |
           python -m pip install --upgrade pip
           # core 档不需要 torch/scipy：VITS/GSV 重栈走外置扩展包（P0-2）。
-          pip install -e ".[win32,opengl,webengine]" pyinstaller
+          pip install -e ".[win32,opengl,webengine,voice]" pyinstaller
           # numpy 显式安装（主代理确认）：bootstrap --check all 的
           # _OPTIONAL_SOURCE_DEPENDENCIES 含 numpy，且 core 运行时保留它
           # （fidus_position/voice 的模块级 import）。3.13 需要 2.x 轮子。
@@ -64,18 +69,6 @@ jobs:
         # 脚本由主代理改造为 staging + 断言 + core 瘦身；此处假定它产出
         # 合规 dist/MeaPet（含 MeaPet.exe 与 _internal/）。
         run: ./scripts/build_windows.ps1
-
-      - name: Derive version from tag
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag $GITHUB_REF_NAME 不是 vMAJOR.MINOR.PATCH 形状，拒绝发布" >&2
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Zip dist/MeaPet
         shell: pwsh
@@ -128,7 +121,7 @@ jobs:
           } > RELEASE_BODY.md
           cat RELEASE_BODY.md
 
-      - name: Publish GitHub Release
+      - name: Create GitHub Release draft for acceptance
         uses: softprops/action-gh-release@v2
         with:
           name: MeaPet v${{ steps.version.outputs.version }} (win64 core)
@@ -137,5 +130,7 @@ jobs:
             MeaPet-win64-core-v${{ steps.version.outputs.version }}.zip
             SHA256SUMS.txt
           fail_on_unmatched_files: true
-          draft: false
-          prerelease: false
+          # 构建完成不代表已通过验收：维护者验收后再发布并决定是否设为 Latest。
+          draft: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          make_latest: "false"
