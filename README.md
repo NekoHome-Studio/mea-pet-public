@@ -26,6 +26,7 @@ MeaPet PC 自身不生成智能内容，回复来源只有两种：一是直连�
 |------|--------|----------|
 | **MeaPet PC** | Windows / Linux 的 PyQt5 桌面宠物，**本文档描述的就是它** | 本仓库 |
 | **MeaPet Android** | Android 上的移动版客户端 | [mea-pet-mobile](https://github.com/llz121517/mea-pet-mobile) |
+| **MeaPet Android Next** | Android端独立维护的分支 | [MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next) |
 
 本文档中凡指称该桌面程序，一律写作 **MeaPet PC**，不使用 `MeaPet` 或 `MeaPet Android`
 

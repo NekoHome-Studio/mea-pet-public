@@ -27,6 +27,7 @@ release acceptance are still in progress. See the [release policy](docs/update-a
 |------|-----------|----------------------|
 | **MeaPet PC** | The PyQt5 desktop companion for Windows / Linux, **what this document describes** | this repository |
 | **MeaPet Android** | The mobile client for Android | [mea-pet-mobile](https://github.com/llz121517/mea-pet-mobile) |
+| **MeaPet Android Next** | A separate branch maintained independently on Android | [MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next) |
 
 Wherever this document refers to the desktop program, it says **MeaPet PC** and does not use `MeaPet` or `MeaPet Android`.
 
