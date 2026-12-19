@@ -5,7 +5,7 @@
 * 对一个**已构建完成**的 MeaPet onedir 产物目录跑完整断言清单：
   ① exe 在位；② Windows PyQt5/Qt5/bin 旧 CRT 数量归零（2026-10-24 根因实验
   钉死的那 4 个 2018 年运行时，见 MeaPet.spec::filter_qtbin_crts）；③ 关键资产
-  （内置字体、vits_infer.py）在位；④ 无开发者 config.json / mea_memory.db*
+  （vits_infer.py）在位；④ 无开发者 config.json / mea_memory.db*
   随包泄露；⑤ Linux 侧桥接层 .so 与 numpy 在位；⑥ --doctor --doctor-format json
   冒烟 exit=0 且探针项非空、runtime 格确为 frozen=True；⑦ 包体体积读数，core 档
   Windows 包执行 ≤360 MB 硬上限。
@@ -47,7 +47,6 @@ LEAK_NAMES = frozenset(
 
 # 关键资产：缺了就是打包缺陷，不是"警告后继续"。
 REQUIRED_ASSETS = (
-    ("_internal", "meapet", "assets", "fonts", "LXGWWenKai-Regular.ttf"),
     ("_internal", "meapet", "tools", "vits_infer.py"),
 )
 

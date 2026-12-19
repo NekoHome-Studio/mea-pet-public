@@ -27,8 +27,7 @@ $critical = @(
     "models\GPT_weights\mea_pro-e50.ckpt",
     "models\SoVITS_weights\mea_pro_e24_s13704.pth",
     "vits_models\finetune_speaker.json",
-    "config.example.json",
-    "meapet\assets\fonts\LXGWWenKai-Regular.ttf"
+    "config.example.json"
 )
 foreach ($rel in $critical) {
     $p = Join-Path $Root $rel

@@ -121,8 +121,6 @@ version = { attr = "meapet.__version__" }
     "*.json",
     "*.ckpt",
     "*.pth",
-    "assets/fonts/*.ttf",
-    "assets/fonts/*.txt",
     "assets/icons/*.svg",
     "assets/interaction_voices/**/*.wav",
 ]

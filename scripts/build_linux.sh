@@ -40,7 +40,6 @@ critical=(
   "models/SoVITS_weights/mea_pro_e24_s13704.pth"
   "vits_models/finetune_speaker.json"
   "config.example.json"
-  "meapet/assets/fonts/LXGWWenKai-Regular.ttf"
 )
 for rel in "${critical[@]}"; do
   if [ ! -f "$rel" ]; then

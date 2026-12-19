@@ -139,9 +139,6 @@ else:
 # 不再分发手写风格的内置字体，保证各平台都是清晰易读的“正常字体”。
 DISPLAY_FONT_NAME = FALLBACK_BODY_FONT_NAME
 DISPLAY_FONT_FAMILY = f'"{DISPLAY_FONT_NAME}"'
-BUNDLED_DISPLAY_FONT_PATH = (
-    Path(__file__).resolve().parent / "assets" / "fonts" / "LXGWWenKai-Regular.ttf"
-)
 BUNDLED_CHEVRON_UP_PATH = (
     Path(__file__).resolve().parent / "assets" / "icons" / "chevron-up.svg"
 ).as_posix()

@@ -59,9 +59,6 @@ def _make_dist(tmp_path: Path, platform: str = "windows") -> Path:
     if platform == "linux":
         exe.chmod(0o755)
     internal = dist / "_internal"
-    font = internal / "meapet" / "assets" / "fonts" / "LXGWWenKai-Regular.ttf"
-    font.parent.mkdir(parents=True, exist_ok=True)
-    font.write_bytes(b"fake-font")
     vits = internal / "meapet" / "tools" / "vits_infer.py"
     vits.parent.mkdir(parents=True, exist_ok=True)
     vits.write_text("# fake", encoding="utf-8")
@@ -103,14 +100,6 @@ def test_qtbin_old_crt_relapse_fails(tmp_path):
     assert not report["ok"]
     assert any("旧 CRT" in f for f in report["failures"])
     assert report["checks"]["qtbin_old_crt_count"] == 2
-
-
-def test_missing_font_fails(tmp_path):
-    dist = _make_dist(tmp_path)
-    (dist / "_internal" / "meapet" / "assets" / "fonts" / "LXGWWenKai-Regular.ttf").unlink()
-    report = _verify(dist)
-    assert not report["ok"]
-    assert any("关键资产缺失" in f and "LXGWWenKai" in f for f in report["failures"])
 
 
 def test_missing_vits_infer_fails(tmp_path):

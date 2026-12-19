@@ -545,14 +545,12 @@ class UiRefactorTests(unittest.TestCase):
     def test_normal_system_font_is_used_for_body_and_display(self) -> None:
         from meapet.ui_theme import (
             BODY_FONT_NAME,
-            BUNDLED_DISPLAY_FONT_PATH,
             DISPLAY_FONT_FAMILY,
             FALLBACK_BODY_FONT_NAME,
             FONT_FAMILY,
             ensure_application_fonts,
         )
 
-        self.assertTrue(BUNDLED_DISPLAY_FONT_PATH.is_file())
         # 正文与标题统一使用系统正常 UI 字体（Windows 为微软雅黑），不再是手写风内置字体。
         self.assertEqual(DISPLAY_FONT_FAMILY, f'"{FALLBACK_BODY_FONT_NAME}"')
         self.assertEqual(BODY_FONT_NAME, FALLBACK_BODY_FONT_NAME)
