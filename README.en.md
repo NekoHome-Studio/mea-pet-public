@@ -19,6 +19,8 @@ As of November 22, 2026, the maintainer confirms **v1.6.3** as the highest histo
 **1.7.0 development cycle**; `meapet.__version__` is the version authority. Stabilization and
 release acceptance are still in progress. See the [release policy](docs/update-and-release.zh-CN.md) (Chinese).
 
+> **Rust rewrite notice (2026-12-25)**: MeaPet PC is being planned for a Rust rewrite in a separate new repository, and the PyQt5 implementation in this repository is entering low-frequency maintenance and feature freeze. The rewrite is still in early development (the new repository link will be added once created). Users who want to try or run existing features should continue using this repository for now; formal migration instructions will be added here once a usable release of the Rust rewrite is available.
+
 ## Naming
 
 **MeaPet** (written `mea-pet` as a repository name) is the product name shared by two platform implementations, and neither one owns it exclusively:
