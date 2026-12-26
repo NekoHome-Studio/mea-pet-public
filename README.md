@@ -18,7 +18,7 @@ MeaPet PC 自身不生成智能内容，回复来源只有两种：一是直连�
 当前源码处于 **1.7.0 开发阶段**，实际版本以 `meapet.__version__` 为准；功能仍在稳定化与验收中。
 版本规则、候选版与正式版的验收要求见[发布与更新约定](docs/update-and-release.zh-CN.md)。
 
-> **Rust 重写版预告（2026-12-25）**：MeaPet PC 正计划在独立新仓库推进 Rust 架构重写，当前仓库的 PyQt5 版本进入低频维护与功能冻结阶段。重写版尚处于早期开发（新仓库地址待建立后补充），现阶段需要体验或运行现有功能的用户仍请以本仓库为主；待 Rust 重写版推出可用发行包后，将在此补充正式迁移指引。
+> **Rust 重写版进展（2026-12-26）**：MeaPet PC 的 Rust 架构重写已在独立仓库 [suan-11/mea-pet-rs](https://github.com/suan-11/mea-pet-rs) 启动，当前仓库的 PyQt5 版本进入低频维护与功能冻结阶段。重写版仍处于早期开发，现阶段需要体验或运行现有功能的用户请继续以本仓库为主；待 Rust 重写版推出可用发行包后，将在此补充正式迁移指引。
 
 ## 命名口径
 
@@ -27,6 +27,7 @@ MeaPet PC 自身不生成智能内容，回复来源只有两种：一是直连�
 | 名字 | 是什么 | 代码在哪 |
 |------|--------|----------|
 | **MeaPet PC** | Windows / Linux 的 PyQt5 桌面宠物，**本文档描述的就是它** | 本仓库 |
+| **MeaPet PC（Rust 重写版）** | 早期开发中的 Rust 架构重写版 | [mea-pet-rs](https://github.com/suan-11/mea-pet-rs) |
 | **MeaPet Android** | Android 上的移动版客户端 | [mea-pet-mobile](https://github.com/llz121517/mea-pet-mobile) |
 | **MeaPet Android Next** | Android端独立维护的分支 | [MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next) |
 

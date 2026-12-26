@@ -19,7 +19,7 @@ As of November 22, 2026, the maintainer confirms **v1.6.3** as the highest histo
 **1.7.0 development cycle**; `meapet.__version__` is the version authority. Stabilization and
 release acceptance are still in progress. See the [release policy](docs/update-and-release.zh-CN.md) (Chinese).
 
-> **Rust rewrite notice (2026-12-25)**: MeaPet PC is being planned for a Rust rewrite in a separate new repository, and the PyQt5 implementation in this repository is entering low-frequency maintenance and feature freeze. The rewrite is still in early development (the new repository link will be added once created). Users who want to try or run existing features should continue using this repository for now; formal migration instructions will be added here once a usable release of the Rust rewrite is available.
+> **Rust rewrite update (2026-12-26)**: The Rust architecture rewrite of MeaPet PC is underway in a separate repository at [suan-11/mea-pet-rs](https://github.com/suan-11/mea-pet-rs), and the PyQt5 implementation in this repository has entered low-frequency maintenance and feature freeze. The rewrite is still in early development; users who want to try or run existing features should continue using this repository for now. Formal migration instructions will be added here once a usable release of the Rust rewrite is available.
 
 ## Naming
 
@@ -28,6 +28,7 @@ release acceptance are still in progress. See the [release policy](docs/update-a
 | Name | What it is | Where the code lives |
 |------|-----------|----------------------|
 | **MeaPet PC** | The PyQt5 desktop companion for Windows / Linux, **what this document describes** | this repository |
+| **MeaPet PC (Rust rewrite)** | Rust architecture rewrite in early development | [mea-pet-rs](https://github.com/suan-11/mea-pet-rs) |
 | **MeaPet Android** | The mobile client for Android | [mea-pet-mobile](https://github.com/llz121517/mea-pet-mobile) |
 | **MeaPet Android Next** | A separate branch maintained independently on Android | [MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next) |
 
