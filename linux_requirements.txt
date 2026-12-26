@@ -14,7 +14,7 @@ numpy>=1.21,<2.0; python_version < "3.13"
 numpy>=2.0; python_version >= "3.13"
 pillow>=10.0.0
 PyOpenGL>=3.1.0
-PyQt5>=5.15.9
+PyQt5>=5.15.9,!=5.15.12
 requests>=2.28.0
 
 # 可选：Live2D 渲染（未装则自动回退 PNG）。这一条**现在是真依赖行**，不再是注释——

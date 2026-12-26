@@ -29,6 +29,16 @@ def test_version_comparison_dependency_is_included_for_source_launchers():
     assert f'"{PACKAGING_REQUIREMENT}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
+def test_pyqt_requirement_excludes_windows_qapplication_crash():
+    from packaging.requirements import Requirement
+
+    from meapet.dependencies import PYQT_REQUIREMENT
+
+    versions = Requirement(PYQT_REQUIREMENT).specifier
+    assert "5.15.11" in versions
+    assert "5.15.12" not in versions
+
+
 def test_direct_mode_does_not_require_agent_or_control_dependencies():
     from meapet.bootstrap import required_runtime_dependencies
 

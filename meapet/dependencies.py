@@ -6,7 +6,7 @@ import os
 from typing import Mapping
 
 
-PYQT_REQUIREMENT = "PyQt5>=5.15.9"
+PYQT_REQUIREMENT = "PyQt5>=5.15.9,!=5.15.12"
 PILLOW_REQUIREMENT = "Pillow>=10.0"
 REQUESTS_REQUIREMENT = "requests>=2.28"
 HTTPX_REQUIREMENT = "httpx>=0.27.0"
