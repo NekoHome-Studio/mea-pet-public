@@ -183,6 +183,12 @@ PROVIDER_PRESETS: Tuple[ProviderPreset, ...] = (
         env_keys=("LONGCAT_API_KEY",), url_signatures=("api.longcat.chat",),
     ),
     ProviderPreset(
+        "aiapi_network", "AI API (aiapi.network)", "https://api.aiapi.network/v1",
+        env_keys=("AIAPI_NETWORK_API_KEY",), url_signatures=("api.aiapi.network",),
+        models=("glm-5.3-flash", "glm-5.4", "gpt-6.1-terra"),
+        note="聚合多家模型，也可点「获取模型列表」选择其他模型。",
+    ),
+    ProviderPreset(
         "ollama", "Ollama（本地）", DEFAULT_OLLAMA_HOST,
         protocol=PROTO_OLLAMA, requires_key=False,
         url_signatures=("11434",),
