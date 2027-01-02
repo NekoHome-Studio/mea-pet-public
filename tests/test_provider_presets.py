@@ -77,6 +77,7 @@ class ProviderPresetRegistryTests(unittest.TestCase):
             "https://api.siliconflow.cn/v1": "siliconflow",
             "https://openrouter.ai/api/v1": "openrouter",
             "https://api.x.ai/v1": "xai",
+            "https://api.aiapi.network/v1": "aiapi_network",
             "http://127.0.0.1:11434": "ollama",
         }
         for url, want in cases.items():
@@ -90,13 +91,28 @@ class ProviderPresetRegistryTests(unittest.TestCase):
 
 class StoreIntegrationTests(unittest.TestCase):
     def test_new_families_resolve_protocol_and_env(self):
-        for pid in ("moonshot", "zhipu", "qwen", "siliconflow", "groq"):
+        for pid in ("moonshot", "zhipu", "qwen", "siliconflow", "groq", "aiapi_network"):
             with self.subTest(family=pid):
                 self.assertEqual(
                     PROTOCOL_BY_ENDPOINT_FAMILY.get(pid), PROTO_OPENAI
                 )
                 env = ENV_LLM_KEY_BY_FAMILY.get(pid)
                 self.assertTrue(env and "MEA_PET_API_KEY" in env)
+
+    def test_aiapi_network_never_gets_the_openai_env_key(self):
+        from unittest import mock
+
+        from meapet.config.store import resolve_direct_api_key
+
+        llm = {"direct": {"api_base": "https://api.aiapi.network/v1", "api_key": ""}}
+        with mock.patch.dict(
+            os.environ, {"MEA_PET_OPENAI_API_KEY": "openai-test-key"}, clear=True
+        ):
+            self.assertEqual(resolve_direct_api_key(llm), "")
+            other = {"direct": {"api_base": "https://example.invalid/v1", "api_key": ""}}
+            self.assertEqual(resolve_direct_api_key(other), "openai-test-key")
+            os.environ["AIAPI_NETWORK_API_KEY"] = "aiapi-test-key"
+            self.assertEqual(resolve_direct_api_key(llm), "aiapi-test-key")
 
     def test_builtin_families_are_not_overridden(self):
         # 注册表合并用 setdefault，既有内置 family 行为必须原样保留

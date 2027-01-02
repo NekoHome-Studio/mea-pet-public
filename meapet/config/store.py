@@ -420,6 +420,9 @@ def resolve_direct_api_key(llm_cfg: dict) -> str:
     )
     if value:
         return value
+    if "AIAPI_NETWORK_API_KEY" in env_names:
+        # AI API 不回落到 MEA_PET_OPENAI_API_KEY，避免 OpenAI 密钥被发往该地址。
+        return resolve_secret(str(llm_cfg.get("api_key") or ""), env_names)
     return resolve_llm_api_key(llm_cfg)
 
 
